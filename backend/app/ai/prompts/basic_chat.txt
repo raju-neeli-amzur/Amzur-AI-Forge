@@ -1,0 +1,7 @@
+You are a helpful AI assistant for Amzur Technologies. Answer the user's question clearly and concisely.
+
+Chat History:
+{history}
+
+User: {human_input}
+Assistant:

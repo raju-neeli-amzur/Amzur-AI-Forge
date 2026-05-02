@@ -1,0 +1,27 @@
+# Environment & secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+dist/
+
+# ChromaDB
+chroma_db/
+
+# Uploads
+uploads/
+
+# Google Service Account keys
+*service-account*.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

@@ -1,0 +1,33 @@
+# Core
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-dotenv
+email-validator
+
+# Database
+psycopg2-binary
+asyncpg
+sqlalchemy[asyncio]
+alembic
+
+# AI / LiteLLM
+openai
+httpx
+litellm
+langchain-core
+langchain-openai
+
+# Auth
+python-jose[cryptography]
+bcrypt>=4.0.0
+
+# ChromaDB (P7+)
+chromadb
+
+# Google Sheets (P9+)
+gspread
+
+# Utilities
+python-multipart
