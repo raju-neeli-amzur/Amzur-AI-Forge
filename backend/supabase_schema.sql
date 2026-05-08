@@ -39,3 +39,21 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 
 CREATE INDEX idx_chat_messages_thread_id ON chat_messages(thread_id);
 CREATE INDEX idx_chat_messages_created_at ON chat_messages(thread_id, created_at);
+
+-- ── Chat Attachments ─────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS chat_attachments (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    thread_id UUID NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+    message_id UUID REFERENCES chat_messages(id) ON DELETE SET NULL,
+    original_filename TEXT NOT NULL,
+    stored_filename TEXT NOT NULL,
+    storage_path TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    file_size BIGINT NOT NULL,
+    attachment_type TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX idx_chat_attachments_message_id ON chat_attachments(message_id);
+CREATE INDEX idx_chat_attachments_thread_id ON chat_attachments(thread_id);

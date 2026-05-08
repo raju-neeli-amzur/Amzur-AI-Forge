@@ -9,6 +9,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from app.api.chat import router as chat_router
 from app.api.auth import router as auth_router
+from app.api.rag import router as rag_router
 from app.db.session import engine
 from app.models.models import Base
 
@@ -24,6 +25,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(chat_router)
+app.include_router(rag_router)
 
 
 @app.on_event("startup")

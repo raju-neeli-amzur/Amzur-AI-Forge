@@ -1,12 +1,15 @@
-import ReactMarkdown from "react-markdown";
+import { MarkdownRenderer } from "./MarkdownRenderer";
+import { MessageAttachments } from "../attachments/MessageAttachments";
 import type { ChatMessage } from "../../types/chat";
 
 interface MessageListProps {
   messages: ChatMessage[];
   isLoading: boolean;
+  onIndexFile?: (attachmentId: string, filename: string) => void;
+  isIndexing?: boolean;
 }
 
-export function MessageList({ messages, isLoading }: MessageListProps) {
+export function MessageList({ messages, isLoading, onIndexFile, isIndexing }: MessageListProps) {
   return (
     <div className="flex-1 overflow-y-auto p-4 space-y-4">
       {messages.length === 0 && (
@@ -27,9 +30,16 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
             }`}
           >
             {msg.role === "assistant" ? (
-              <ReactMarkdown>{msg.content}</ReactMarkdown>
+              <MarkdownRenderer content={msg.content} />
             ) : (
               <p>{msg.content}</p>
+            )}
+            {msg.attachments && msg.attachments.length > 0 && (
+              <MessageAttachments
+                attachments={msg.attachments}
+                onIndexFile={onIndexFile}
+                isIndexing={isIndexing}
+              />
             )}
           </div>
         </div>

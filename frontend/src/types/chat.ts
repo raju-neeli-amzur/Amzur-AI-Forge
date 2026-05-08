@@ -1,8 +1,18 @@
+export interface MessageAttachment {
+  id: string;
+  original_filename: string;
+  mime_type: string;
+  file_size: number;
+  attachment_type: string;
+  indexed_status?: string;
+}
+
 export interface ChatMessage {
   id?: string;
   role: "user" | "assistant";
   content: string;
   created_at?: string;
+  attachments?: MessageAttachment[];
 }
 
 export interface ChatThread {
@@ -15,6 +25,7 @@ export interface ChatThread {
 export interface ChatRequest {
   message: string;
   thread_id: string;
+  attachment_ids?: string[];
 }
 
 export interface ChatResponse {
@@ -52,4 +63,45 @@ export interface SignupRequest {
 
 export interface ThreadUpdate {
   title: string;
+}
+
+export interface UploadedAttachment {
+  id: string;
+  original_filename: string;
+  mime_type: string;
+  file_size: number;
+  attachment_type: string;
+}
+
+export interface AttachmentUploadResponse {
+  attachments: UploadedAttachment[];
+}
+
+// ── RAG Types ────────────────────────────────────────────────
+export interface IngestFileRequest {
+  attachment_id: string;
+}
+
+export interface IngestFileResponse {
+  attachment_id: string;
+  status: string;
+  chunk_count: number;
+  message: string;
+}
+
+export interface RagChatRequest {
+  thread_id: string;
+  attachment_id?: string;
+  question: string;
+}
+
+export interface RagSource {
+  page: number;
+  score: number;
+  filename: string;
+}
+
+export interface RagChatResponse {
+  reply: string;
+  sources: RagSource[];
 }

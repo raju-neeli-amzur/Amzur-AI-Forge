@@ -5,6 +5,8 @@ pydantic
 pydantic-settings
 python-dotenv
 email-validator
+python-multipart
+aiofiles
 
 # Database
 psycopg2-binary
@@ -18,10 +20,20 @@ httpx
 litellm
 langchain-core
 langchain-openai
+langchain-community
+langchain-text-splitters
+tiktoken
 
 # Auth
 python-jose[cryptography]
 bcrypt>=4.0.0
+
+# File processing
+pypdf
+pandas
+opencv-python
+Pillow
+openpyxl
 
 # ChromaDB (P7+)
 chromadb

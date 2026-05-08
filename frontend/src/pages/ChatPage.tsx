@@ -10,8 +10,11 @@ import {
   updateThread,
   deleteThread,
   logout,
+  uploadAttachments,
+  ingestFile,
+  ragChat,
 } from "../lib/api";
-import type { ChatMessage, ChatThread, AuthUser } from "../types/chat";
+import type { ChatMessage, ChatThread, AuthUser, RagSource } from "../types/chat";
 
 interface ChatPageProps {
   user: AuthUser;
@@ -25,6 +28,10 @@ export default function ChatPage({ user, onLogout }: ChatPageProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // RAG state
+  const [ragMode, setRagMode] = useState<{ attachmentId: string; filename: string } | null>(null);
+  const [isIndexing, setIsIndexing] = useState(false);
+
   // Load threads on mount
   useEffect(() => {
     loadThreads();
@@ -32,6 +39,8 @@ export default function ChatPage({ user, onLogout }: ChatPageProps) {
 
   // Load messages when active thread changes
   useEffect(() => {
+    // Clear RAG mode when switching threads — attachment is thread-specific
+    setRagMode(null);
     if (activeThreadId) {
       loadMessages(activeThreadId);
     } else {
@@ -71,7 +80,7 @@ export default function ChatPage({ user, onLogout }: ChatPageProps) {
     }
   };
 
-  const handleSend = async (message: string) => {
+  const handleSend = async (message: string, files: File[] = []) => {
     setError(null);
 
     // Create a thread if none exists
@@ -93,21 +102,79 @@ export default function ChatPage({ user, onLogout }: ChatPageProps) {
     setIsLoading(true);
 
     try {
-      const response = await sendChatMessage({
+      // Upload attachments first if any
+      let attachmentIds: string[] | undefined;
+      if (files.length > 0) {
+        const uploadResult = await uploadAttachments(threadId, files);
+        attachmentIds = uploadResult.attachments.map((a) => a.id);
+      }
+
+      await sendChatMessage({
         message,
         thread_id: threadId,
+        attachment_ids: attachmentIds,
       });
-      const assistantMessage: ChatMessage = {
-        role: "assistant",
-        content: response.reply,
-      };
-      setMessages((prev) => [...prev, assistantMessage]);
+      // Reload messages from server to get proper attachment data
+      await loadMessages(threadId);
       // Refresh threads to update title/timestamp
       loadThreads();
     } catch (err) {
       const errorMessage =
         err instanceof Error ? err.message : "An unexpected error occurred";
       setError(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleIndexFile = async (attachmentId: string, filename: string) => {
+    setError(null);
+    setIsIndexing(true);
+    try {
+      await ingestFile({ attachment_id: attachmentId });
+      setRagMode({ attachmentId, filename });
+      // Reload messages so indexed_status updates on the attachment badge
+      if (activeThreadId) {
+        await loadMessages(activeThreadId);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to index file");
+    } finally {
+      setIsIndexing(false);
+    }
+  };
+
+  const handleRagSend = async (question: string) => {
+    if (!ragMode || !activeThreadId) return;
+    setError(null);
+    setIsLoading(true);
+
+    const userMessage: ChatMessage = { role: "user", content: question };
+    setMessages((prev) => [...prev, userMessage]);
+
+    try {
+      const result = await ragChat({
+        thread_id: activeThreadId,
+        attachment_id: ragMode.attachmentId,
+        question,
+      });
+
+      // Build reply with sources
+      let replyContent = result.reply;
+      if (result.sources && result.sources.length > 0) {
+        const uniquePages = [...new Set(result.sources.map((s: RagSource) => s.page))].sort(
+          (a, b) => a - b
+        );
+        replyContent += `\n\n*Sources: pages ${uniquePages.join(", ")}*`;
+      }
+
+      const assistantMessage: ChatMessage = { role: "assistant", content: replyContent };
+      setMessages((prev) => [...prev, assistantMessage]);
+
+      // Reload from server for persistence
+      await loadMessages(activeThreadId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "RAG chat failed");
     } finally {
       setIsLoading(false);
     }
@@ -171,7 +238,12 @@ export default function ChatPage({ user, onLogout }: ChatPageProps) {
           </div>
         </header>
 
-        <MessageList messages={messages} isLoading={isLoading} />
+        <MessageList
+          messages={messages}
+          isLoading={isLoading}
+          onIndexFile={handleIndexFile}
+          isIndexing={isIndexing}
+        />
 
         {error && (
           <div className="px-4 py-2 bg-red-50 border-t border-red-200 text-red-700 text-sm">
@@ -179,7 +251,25 @@ export default function ChatPage({ user, onLogout }: ChatPageProps) {
           </div>
         )}
 
-        <InputBar onSend={handleSend} disabled={isLoading} />
+        {ragMode && (
+          <div className="px-4 py-2 bg-blue-50 border-t border-blue-200 flex items-center justify-between">
+            <span className="text-sm text-blue-700">
+              RAG mode: asking about <strong>{ragMode.filename}</strong>
+            </span>
+            <button
+              onClick={() => setRagMode(null)}
+              className="text-sm text-blue-600 hover:underline"
+            >
+              Exit RAG mode
+            </button>
+          </div>
+        )}
+
+        <InputBar
+          onSend={ragMode ? handleRagSend : handleSend}
+          disabled={isLoading || isIndexing}
+          placeholder={ragMode ? `Ask about ${ragMode.filename}...` : undefined}
+        />
       </div>
     </div>
   );

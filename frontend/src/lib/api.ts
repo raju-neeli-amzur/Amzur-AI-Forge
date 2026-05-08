@@ -8,6 +8,11 @@ import type {
   LoginRequest,
   SignupRequest,
   ThreadUpdate,
+  AttachmentUploadResponse,
+  IngestFileRequest,
+  IngestFileResponse,
+  RagChatRequest,
+  RagChatResponse,
 } from "../types/chat";
 
 const API_BASE = "http://localhost:8000";
@@ -88,6 +93,47 @@ export function getGoogleLoginUrl(): string {
 // ── Chat ─────────────────────────────────────────────────────
 export async function sendChatMessage(request: ChatRequest): Promise<ChatResponse> {
   return apiRequest<ChatResponse>("/api/chat", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+// ── Attachments ──────────────────────────────────────────────
+export async function uploadAttachments(
+  threadId: string,
+  files: File[]
+): Promise<AttachmentUploadResponse> {
+  const formData = new FormData();
+  formData.append("thread_id", threadId);
+  for (const file of files) {
+    formData.append("files", file);
+  }
+
+  const res = await fetch(`${API_BASE}/api/chat/attachments/upload`, {
+    method: "POST",
+    credentials: "include",
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    const message = body?.detail?.message || body?.detail || "Upload failed";
+    throw new Error(message);
+  }
+
+  return res.json();
+}
+
+// ── RAG ──────────────────────────────────────────────────────
+export async function ingestFile(request: IngestFileRequest): Promise<IngestFileResponse> {
+  return apiRequest<IngestFileResponse>("/api/rag/ingest-file", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+export async function ragChat(request: RagChatRequest): Promise<RagChatResponse> {
+  return apiRequest<RagChatResponse>("/api/rag/chat", {
     method: "POST",
     body: JSON.stringify(request),
   });
