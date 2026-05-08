@@ -105,3 +105,15 @@ export interface RagChatResponse {
   reply: string;
   sources: RagSource[];
 }
+
+// ── SQL Q&A Types ────────────────────────────────────────────
+export interface SqlAskRequest {
+  question: string;
+}
+
+export interface SqlAskResponse {
+  answer: string;
+  sql_query: string;
+  rows: Record<string, string | null>[];
+  row_count: number;
+}

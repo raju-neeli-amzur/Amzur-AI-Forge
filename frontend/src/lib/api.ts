@@ -13,6 +13,8 @@ import type {
   IngestFileResponse,
   RagChatRequest,
   RagChatResponse,
+  SqlAskRequest,
+  SqlAskResponse,
 } from "../types/chat";
 
 const API_BASE = "http://localhost:8000";
@@ -134,6 +136,14 @@ export async function ingestFile(request: IngestFileRequest): Promise<IngestFile
 
 export async function ragChat(request: RagChatRequest): Promise<RagChatResponse> {
   return apiRequest<RagChatResponse>("/api/rag/chat", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+// ── SQL Q&A ──────────────────────────────────────────────────
+export async function sqlAsk(request: SqlAskRequest): Promise<SqlAskResponse> {
+  return apiRequest<SqlAskResponse>("/api/sql/ask", {
     method: "POST",
     body: JSON.stringify(request),
   });

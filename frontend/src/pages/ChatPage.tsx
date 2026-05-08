@@ -13,6 +13,7 @@ import {
   uploadAttachments,
   ingestFile,
   ragChat,
+  sqlAsk,
 } from "../lib/api";
 import type { ChatMessage, ChatThread, AuthUser, RagSource } from "../types/chat";
 
@@ -31,6 +32,9 @@ export default function ChatPage({ user, onLogout }: ChatPageProps) {
   // RAG state
   const [ragMode, setRagMode] = useState<{ attachmentId: string; filename: string } | null>(null);
   const [isIndexing, setIsIndexing] = useState(false);
+
+  // Database Q&A state
+  const [dbMode, setDbMode] = useState(false);
 
   // Load threads on mount
   useEffect(() => {
@@ -180,6 +184,45 @@ export default function ChatPage({ user, onLogout }: ChatPageProps) {
     }
   };
 
+  const handleDbSend = async (question: string) => {
+    setError(null);
+    setIsLoading(true);
+
+    const userMessage: ChatMessage = { role: "user", content: question };
+    setMessages((prev) => [...prev, userMessage]);
+
+    try {
+      const result = await sqlAsk({ question });
+
+      // Build markdown reply: answer + SQL code block + table
+      let replyContent = result.answer;
+
+      // Add SQL query in code block
+      replyContent += `\n\n**Generated SQL:**\n\n\`\`\`sql\n${result.sql_query}\n\`\`\``;
+
+      // Add result table if rows exist
+      if (result.rows.length > 0) {
+        const columns = Object.keys(result.rows[0]);
+        const header = "| " + columns.join(" | ") + " |";
+        const separator = "| " + columns.map(() => "---").join(" | ") + " |";
+        const dataRows = result.rows.slice(0, 50).map(
+          (row) => "| " + columns.map((col) => String(row[col] ?? "")).join(" | ") + " |"
+        );
+        replyContent += `\n\n**Results (${result.row_count} rows):**\n\n${header}\n${separator}\n${dataRows.join("\n")}`;
+        if (result.row_count > 50) {
+          replyContent += `\n\n*Showing first 50 of ${result.row_count} rows.*`;
+        }
+      }
+
+      const assistantMessage: ChatMessage = { role: "assistant", content: replyContent };
+      setMessages((prev) => [...prev, assistantMessage]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Database query failed");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleRenameThread = async (threadId: string, title: string) => {
     try {
       const updated = await updateThread(threadId, { title });
@@ -226,6 +269,19 @@ export default function ChatPage({ user, onLogout }: ChatPageProps) {
             Amzur AI Chat
           </h1>
           <div className="flex items-center gap-3">
+            <button
+              onClick={() => {
+                setDbMode((prev) => !prev);
+                setRagMode(null);
+              }}
+              className={`text-sm px-3 py-1 rounded font-medium ${
+                dbMode
+                  ? "bg-purple-600 text-white"
+                  : "bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-300"
+              }`}
+            >
+              {dbMode ? "Database ON" : "Ask Database"}
+            </button>
             <span className="text-sm text-gray-600 dark:text-gray-400">
               {user.full_name}
             </span>
@@ -265,10 +321,30 @@ export default function ChatPage({ user, onLogout }: ChatPageProps) {
           </div>
         )}
 
+        {dbMode && (
+          <div className="px-4 py-2 bg-purple-50 border-t border-purple-200 flex items-center justify-between">
+            <span className="text-sm text-purple-700">
+              Database mode: querying your Supabase data
+            </span>
+            <button
+              onClick={() => setDbMode(false)}
+              className="text-sm text-purple-600 hover:underline"
+            >
+              Exit Database mode
+            </button>
+          </div>
+        )}
+
         <InputBar
-          onSend={ragMode ? handleRagSend : handleSend}
+          onSend={dbMode ? handleDbSend : ragMode ? handleRagSend : handleSend}
           disabled={isLoading || isIndexing}
-          placeholder={ragMode ? `Ask about ${ragMode.filename}...` : undefined}
+          placeholder={
+            dbMode
+              ? "Ask about your database..."
+              : ragMode
+                ? `Ask about ${ragMode.filename}...`
+                : undefined
+          }
         />
       </div>
     </div>
